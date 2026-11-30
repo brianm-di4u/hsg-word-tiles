@@ -63,10 +63,14 @@ export const tests = [
       t.equal(s.staged.length, 1, 'tile placed by touch');
       t.equal(s.staged[0] && s.staged[0].i, CENTER, 'on the square under the lifted tile');
       t.equal(s.view.zoom, 1, 'the board never zoomed');
-      // tap the staged tile: back to the rack
+      // tap the staged tile: picked up (feedback 2026-11-30); tap it again: back to the rack
       await t.tap(c);
       s = await t.state();
-      t.equal(s.staged.length, 0, 'tap recalls');
+      t.equal(s.staged.length, 1, 'a tap picks the placed tile up and leaves it on its square');
+      t.equal(s.boardSel, CENTER, 'the tapped tile is the one picked up');
+      await t.tap(c);
+      s = await t.state();
+      t.equal(s.staged.length, 0, 'a second tap recalls');
       // tap-to-place: tap a rack tile, then a square
       const r0 = await t.game('act', 'rackTile', 0);
       await t.tap([r0[0], r0[1]]);

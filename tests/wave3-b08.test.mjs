@@ -349,6 +349,9 @@ export const tests = [
       t.equal(await t.page.evaluate(() => document.getElementById('ghost').hidden), true, 'tap-to-place ghost finished cleanly');
 
       // Single unstage() via tap on staged tile -> <= 140 ms ghost flight back to rack, interruptible on Frame 1
+      // (feedback 2026-11-30: the first tap picks the tile up, the second takes it back)
+      await t.page.mouse.click(cPt[0], cPt[1]);
+      t.equal(await t.page.evaluate(() => window.__G.staged.length), 1, 'first tap on the staged tile picks it up and leaves it staged');
       await t.page.mouse.click(cPt[0], cPt[1]);
       const flyBack = await t.page.evaluate(() => {
         const gh = document.getElementById('ghost');

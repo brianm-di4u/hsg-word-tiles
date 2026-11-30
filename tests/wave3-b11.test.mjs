@@ -54,9 +54,11 @@ export const tests = [
       await t.game('act', 'stage', [{ i: spin[3].i + 1, l: 'E' }]);
       await closed('a tile added', 5);
       await t.waitIdle(4000);
-      // a tile taken back by a tap on the board
+      // a tile picked up by a tap on the board (feedback 2026-11-30), then taken back by a second tap
       await open(sprig);
       const [x, y] = await t.game('act', 'screen', sprig[4].i);
+      await t.page.mouse.click(x, y);
+      await closed('a tile picked up', 5);
       await t.page.mouse.click(x, y);
       await closed('a tile taken back', 4);
       await t.waitIdle(4000);
