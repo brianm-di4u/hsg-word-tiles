@@ -759,7 +759,7 @@ export function tileSprite(l, blank, w, kind = 'board', theme = 'light') {
 
 // ---------------------------------------------------------------------------------------------
 // View: the board in a WÃ—H css-px canvas, scaled by zoom about a centre (cx, cy) in board cells.
-export const view = { W: 0, H: 0, dpr: 1, zoom: 1, cx: U / 2, cy: U / 2, target: null };
+export const view = { W: 0, H: 0, dpr: 1, zoom: 1, cx: U / 2, cy: U / 2, target: null, mini: { fx: 0, fy: 1 } };   // mini: where the minimap sits (0..1 of the free space; 0, 1 = bottom-left)
 export const fit = () => Math.min(view.W, view.H) / U;
 export const scale = () => fit() * view.zoom;
 export function clampView() {
@@ -1078,8 +1078,19 @@ export function drawFrame(ctx, d) {
     ctx.strokeStyle = '#D4AB4E'; ctx.lineWidth = lw(0.05); poly(ctx, ring); ctx.stroke();
     ctx.restore();
   }
+  // feedback 2026-11-30: a placed tile picked up by a tap wears a teal halo until it is moved, swapped or let go (teal, so it is
+  // neither the gold drop target, the crimson blocked square nor the brass inspect ring)
+  if (d.selCell != null && d.selCell >= 0) {
+    const lift = liftOf(d.selCell), qo = quad(d.selCell, -0.07, lift), qi = quad(d.selCell, 0.02, lift);
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(12,30,28,0.9)'; ctx.lineWidth = lw(0.16); poly(ctx, qo); ctx.stroke();
+    ctx.strokeStyle = '#7FD3C4'; ctx.lineWidth = lw(0.09); poly(ctx, qo); ctx.stroke();
+    ctx.strokeStyle = 'rgba(127,211,196,0.55)'; ctx.lineWidth = lw(0.04); poly(ctx, qi); ctx.stroke();
+    ctx.restore();
+  }
   if (d.cursor) {
-    const clift = stagedSet.has(d.cursor.i) ? STAGED_LIFT : d.board[d.cursor.i] ? TILE_LIFT + 0.01 : 0;
+    const clift =stagedSet.has(d.cursor.i) ? STAGED_LIFT : d.board[d.cursor.i] ? TILE_LIFT + 0.01 : 0;
     const q = quad(d.cursor.i, 0.04, clift);
     ctx.save();
     ctx.lineJoin = 'round';
@@ -1097,27 +1108,51 @@ export function drawFrame(ctx, d) {
   }
 }
 
-// When zoomed in: a small map of the whole board in the corner, with the part on screen outlined.
+// When zoomed in: a small map of the whole board, with the part on screen outlined. Feedback 2026-11-30: it covered squares
+// the player needed, so it can be moved: a grip strip on top of it drags it anywhere on the board (view.mini, kept in the
+// settings); a press on the map itself still moves the view there.
 export const MINIMAP_ZOOM = 1.2;
+const MINI_S = 74, MINI_PAD = 6, MINI_GRIP = 20, MINI_MARGIN = 10, MINI_GRIP_REACH = 12;   // px; the grip answers a finger 12 px above it too
+function miniCard() { return { w: MINI_S + MINI_PAD * 2, h: MINI_GRIP + MINI_S + MINI_PAD }; }
+const unit = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0);
 export function minimapBox() {
-  const S = 74, x0 = 10, y0 = view.H - S - 10, pad = 6;
-  return { x0, y0, S, pad, left: x0 - pad, top: y0 - pad, right: x0 + S + pad, bottom: y0 + S + pad };
+  const { w, h } = miniCard(), m = view.mini || { fx: 0, fy: 1 };
+  const freeX = Math.max(0, view.W - w - MINI_MARGIN * 2), freeY = Math.max(0, view.H - h - MINI_MARGIN * 2);
+  const left = Math.round(MINI_MARGIN + unit(m.fx) * freeX), top = Math.round(MINI_MARGIN + unit(m.fy) * freeY);
+  const x0 = left + MINI_PAD, y0 = top + MINI_GRIP, S = MINI_S;
+  return { x0, y0, S, pad: MINI_PAD, left, top, right: left + w, bottom: top + h, grip: { left, top, right: left + w, bottom: y0 } };
 }
+// set the minimap's top-left corner (css px in the board canvas); it stays wholly on the board
+export function minimapPlace(left, top) {
+  const { w, h } = miniCard();
+  const freeX = view.W - w - MINI_MARGIN * 2, freeY = view.H - h - MINI_MARGIN * 2;
+  view.mini = { fx: freeX > 0 ? unit((left - MINI_MARGIN) / freeX) : 0, fy: freeY > 0 ? unit((top - MINI_MARGIN) / freeY) : 1 };
+  return view.mini;
+}
+// 'grip' (moves the map), 'map' (moves the view) or false
 export function minimapHit(x, y) {
   if (view.zoom <= MINIMAP_ZOOM) return false;
-  const m = minimapBox();
-  return x >= m.left && x <= m.right && y >= m.top && y <= m.bottom;
+  const m = minimapBox(), g = m.grip;
+  if (x >= g.left && x <= g.right && y >= g.top - MINI_GRIP_REACH && y <= g.bottom) return 'grip';
+  return x >= m.left && x <= m.right && y >= m.top && y <= m.bottom ? 'map' : false;
 }
-export function drawMinimap(ctx, board, staged, vp) {
-  const { x0, y0, S, pad } = minimapBox(), c = S / N;
+// opts.fade: a tile is in hand, so the map is see-through and the squares under it show
+export function drawMinimap(ctx, board, staged, vp, opts = null) {
+  const box = minimapBox(), { x0, y0, S, grip } = box, c = S / N;
   ctx.save();
-  ctx.fillStyle = '#1E140A'; roundRect(ctx, x0 - pad, y0 - pad, S + pad * 2, S + pad * 2, 9); ctx.fill();
+  if (opts && opts.fade) ctx.globalAlpha = 0.35;
+  ctx.fillStyle = '#1E140A'; roundRect(ctx, box.left, box.top, box.right - box.left, box.bottom - box.top, 9); ctx.fill();
+  // the grip: two rows of brass dots
+  ctx.fillStyle = '#D4AB4E';
+  const gx = (grip.left + grip.right) / 2, gy = (grip.top + grip.bottom) / 2;
+  for (let r = -1; r <= 1; r += 2) for (let k = -3; k <= 3; k++) { ctx.beginPath(); ctx.arc(gx + k * 6, gy + r * 3, 1.4, 0, Math.PI * 2); ctx.fill(); }
   ctx.fillStyle = '#EFE8D8'; ctx.fillRect(x0, y0, S, S);
+  const a0 = ctx.globalAlpha;
   ctx.beginPath(); ctx.rect(x0, y0, S, S); ctx.clip();
   for (let i = 0; i < N * N; i++) {
     const k = SQUARE[i], x = x0 + (i % N) * c, y = y0 + Math.floor(i / N) * c;
     if (board[i]) { ctx.fillStyle = '#8C6A1E'; ctx.fillRect(x + 0.4, y + 0.4, c - 0.8, c - 0.8); }
-    else if (PREMIUM[k]) { ctx.fillStyle = PREMIUM[k].glass[1]; ctx.globalAlpha = 0.55; ctx.fillRect(x + 1, y + 1, c - 2, c - 2); ctx.globalAlpha = 1; }
+    else if (PREMIUM[k]) { ctx.fillStyle = PREMIUM[k].glass[1]; ctx.globalAlpha = a0 * 0.55; ctx.fillRect(x + 1, y + 1, c - 2, c - 2); ctx.globalAlpha = a0; }
   }
   // W2-S3-14: the open Bathhouse Row squares as brass studs and the open Display Spring as a teal beacon, so the board's landmarks
   // stay in sight when zoomed in (a covered one shows as its tile)

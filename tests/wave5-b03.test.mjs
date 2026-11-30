@@ -416,16 +416,21 @@ export const tests = [
       await t.page.mouse.click(rNext[0], rNext[1]);
       const placesPreInt = await t.page.evaluate(() => window.__game.audioState().played.filter((x) => x === 'place').length);
       await t.page.mouse.click(pt2[0], pt2[1]); // starts 120 ms flight to cell2
-      // Immediately tap cell2 again to interrupt flight and unstage it
+      // Immediately tap cell2 again to interrupt the flight: the tile is picked up before it lands (feedback 2026-11-30), so it
+      // never clacks down; a second tap then takes it back to the rack
       await t.page.mouse.click(pt2[0], pt2[1]);
       const afterInt = await t.page.evaluate(() => ({
         returningCell: window.__G.returningCell,
         hasOnLand: window.__G.returnOnLand !== null,
         places: window.__game.audioState().played.filter((x) => x === 'place').length,
+        sel: window.__game.getState().boardSel,
       }));
       t.equal(afterInt.returningCell, null, 'interrupting flight clears G.returningCell immediately');
       t.equal(afterInt.hasOnLand, false, 'interrupting flight cancels pending onLand callback');
       t.equal(afterInt.places, placesPreInt, 'interrupted flight fires zero phantom place audio');
+      t.equal(afterInt.sel, cell2, 'the tile tapped in flight is picked up');
+      await t.page.mouse.click(pt2[0], pt2[1]);
+      t.equal(await t.page.evaluate((c) => window.__G.staged.some((x) => x.i === c), cell2), false, 'a second tap takes it back');
 
       // Wait for unstage flight to finish (state-driven) and verify still zero phantom place cue
       await t.page.waitForFunction(() => document.querySelector('#ghost').hidden && window.__G.returning === null, null, { timeout: 4000 });

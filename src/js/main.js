@@ -47,9 +47,9 @@ function wordCheck(raw) {
 
 const G = {
   s: null, scene: 'title', back: 'title', dict: null, lex: makeLexicon(LEXICON), ready: false,
-  settings: { sound: true, fx: true, music: true, amb: true, vol: 0.35, fxVol: 1, musicVol: 1, ambVol: 1, theme: 'auto', motion: 'system', text: 1, board3d: 'auto', ai: 'normal', hints: true, townCue: true, tipsSeen: true, vibrate: matchMedia('(pointer: coarse)').matches },
+  settings: { sound: true, fx: true, music: true, amb: true, vol: 0.35, fxVol: 1, musicVol: 1, ambVol: 1, theme: 'auto', motion: 'system', text: 1, board3d: 'auto', ai: 'normal', mini: null, hints: true, townCue: true, tipsSeen: true, vibrate: matchMedia('(pointer: coarse)').matches },
   setup: null, nextSeed: null,
-  staged: [], order: [], selected: null, cursor: { i: CENTER, dir: 1, on: false }, inspect: -1,
+  staged: [], order: [], selected: null, boardSel: null, cursor: { i: CENTER, dir: 1, on: false }, inspect: -1,
   preview: null, hint: null, last: new Set(), lastPulse: null, badPulse: null, anim: new Map(), animUntil: 0, aiClack: null,
   breakdown: false, settle: new Map(), settleUntil: 0, chainAt: 0, aiBusy: false, aiTimer: 0, aiToken: 0, overTimer: 0, releaseAiTimer: 0, turnTimers: new Set(), privacy: false, revealed: -1, dialog: null, toastQ: [], helpTab: 'rules',
   drag: null, returning: null, returningCell: null, returnTimer: 0, returnOnLand: null, pointers: new Map(), pinch: null, fxFrozen: null, pendingVfx: null, busyUntil: 0, lastHuman: -1,
@@ -77,6 +77,7 @@ const SETTING_OK = {
   sound: (v) => typeof v === 'boolean', tipsSeen: (v) => typeof v === 'boolean', fx: (v) => typeof v === 'boolean', music: (v) => typeof v === 'boolean', amb: (v) => typeof v === 'boolean', hints: (v) => typeof v === 'boolean', townCue: (v) => typeof v === 'boolean', vibrate: (v) => typeof v === 'boolean',
   vol: (v) => typeof v === 'number' && v >= 0 && v <= 1, fxVol: (v) => typeof v === 'number' && v >= 0 && v <= 1, musicVol: (v) => typeof v === 'number' && v >= 0 && v <= 1, ambVol: (v) => typeof v === 'number' && v >= 0 && v <= 1,
   theme: (v) => ['auto', 'light', 'dark'].includes(v), motion: (v) => ['system', 'full', 'reduce'].includes(v),
+  mini: (v) => v === null || (!!v && typeof v === 'object' && [v.fx, v.fy].every((n) => typeof n === 'number' && n >= 0 && n <= 1)),
   text: (v) => [1, 1.15, 1.3].includes(v), board3d: (v) => ['auto', 'on', 'off'].includes(v), ai: (v) => ['normal', 'fast', 'instant'].includes(v),
   lastSetup: (v) => !!v && typeof v === 'object' && typeof v.hints === 'boolean' && (v.challenge == null || typeof v.challenge === 'boolean') && Array.isArray(v.seats) && v.seats.length >= 2 && v.seats.length <= 4
     && v.seats.every((x) => !!x && ((x.kind === 'human' && (x.name == null || typeof x.name === 'string')) || (x.kind === 'ai' && PERSONAS.some((p) => p.id === x.persona) && (x.level == null || !!LEVEL_NAME[x.level])))),
@@ -104,6 +105,7 @@ function applySettings() {
   syncAudio();
   if (audio.kit) audio.kit.amb.set('night', audio.night, 2);
   document.documentElement.style.setProperty('--ts', st.text);
+  R.view.mini = st.mini ? { fx: st.mini.fx, fy: st.mini.fy } : { fx: 0, fy: 1 };
   document.body.classList.toggle('theme-dark', dark());
   const red = reduced();
   document.body.classList.toggle('reduce', red);
@@ -710,7 +712,7 @@ function beginGame(s, intent) {
   G.s = s;
   resetFxRng(s && s.seed != null ? s.seed : fxSeedValue());
   G.bagLen = s.bag.length;
-  G.staged = []; G.selected = null; G.hint = null; G.hintAlts = null; G.preview = null; G.anim.clear(); G.last = new Set(lastTiles(s));
+  G.staged = []; G.selected = null; G.boardSel = null; G.hint = null; G.hintAlts = null; G.preview = null; G.anim.clear(); G.last = new Set(lastTiles(s));
   G.revealed = -1; G.lastHuman = -1; G.privacy = false;
   resetOrder();
   if (!turnPrivacy()) restoreHint(s);
@@ -747,7 +749,7 @@ function resetOrder() {
   G.kept = null;
   const same = !w && kept && kept.key === rack.join('') && kept.order.length === rack.length && rack.every((_, k) => kept.order.includes(k));
   G.order = same ? [...kept.order] : rack.map((_, k) => k);
-  G.staged = []; G.selected = null; G.orderMove = G.s ? G.s.move : -1;
+  G.staged = []; G.selected = null; G.boardSel = null; G.orderMove = G.s ? G.s.move : -1;
 }
 // pass and play: hide the rack until the next person is ready
 const turnPrivacy = () => cur().kind === 'human' && humans() >= 2 && G.revealed !== G.s.cur;
@@ -1147,7 +1149,7 @@ function stage(k, i, letter, opts = null) {
   G.breakdown = false;   // it covers the bottom rows of a phone's board: it closes when the tiles change
   G.staged.push({ k, i, l: l === '?' ? letter : l, blank: l === '?' });
   G.order = G.order.filter((x) => x !== k);
-  G.selected = null; G.hint = null; G.badPulse = null;
+  G.selected = null; G.boardSel = null; G.hint = null; G.badPulse = null;
   forgetHint(s);
   clearToasts();
   if (!(opts && opts.deferPlace)) {
@@ -1172,6 +1174,7 @@ function unstage(i, toPos) {
   const fromBox = animOn() && !G.drag && toPos == null && G.scene === 'game' ? cellScreenBox(i, R.STAGED_LIFT) : null;
   const flyTile = fromBox ? { l: t.blank ? '' : t.l, blank: t.blank } : null;
   G.staged = G.staged.filter((x) => x !== t);
+  if (G.boardSel === t.k) G.boardSel = null;
   G.breakdown = false; G.badPulse = null;
   forgetHint(G.s);
   clearToasts();
@@ -1183,9 +1186,67 @@ function unstage(i, toPos) {
     if (destEl) flyGhost(flyTile, fromBox, destEl.getBoundingClientRect(), 130, t.k);
   }
 }
+// Feedback 2026-11-30: a placed tile is picked up by a tap (it was sent straight back to the rack), so a word can be rearranged
+// without dragging: then a tap on an empty square moves it there, a tap on another placed tile swaps the two, and a second tap
+// on it takes it back to the rack. G.boardSel holds the picked-up tile's rack index.
+const selStaged = () => (G.boardSel != null && humanCanAct() ? G.staged.find((t) => t.k === G.boardSel) || null : null);
+const SEL_TIP = 'Tap a square to move it, or tap it again to take it back';
+function quietTip(text, ms = 3600) {
+  G.hoverInfo = text; G.hoverBath = null; renderPreview();
+  clearTimeout(hoverTapTimer);
+  hoverTapTimer = setTimeout(() => { if (G.hoverInfo === text) { G.hoverInfo = null; syncToastStaging(); renderPreview(); } }, ms);
+}
+function dropBoardSel() {
+  if (G.boardSel == null) return;
+  G.boardSel = null;
+  if (G.hoverInfo === SEL_TIP) { G.hoverInfo = null; clearTimeout(hoverTapTimer); renderPreview(); }
+  draw();
+}
+function tapStaged(i, touch) {
+  const t = G.staged.find((x) => x.i === i);
+  if (!t) return;
+  // a rack tile in hand takes this square, and the tile that was on it goes back to that tile's place on the rack
+  if (G.selected != null && !waitSeat()) {
+    const k = G.selected, pos = G.order.indexOf(k);
+    G.boardSel = null;
+    unstage(i, pos >= 0 ? pos : undefined);
+    stage(k, i);
+    return;
+  }
+  const held = selStaged();
+  if (held && held.k === t.k) { unstage(i); return; }   // the second tap takes it back
+  if (held) { moveStaged(held, t.i, t); return; }
+  endReturn(); flushSettle();
+  G.boardSel = t.k; G.breakdown = false;
+  sfx('pick'); if (touch) buzz('pick');
+  clearToasts(); quietTip(SEL_TIP);
+  liveSay(`${t.blank ? `Blank as ${t.l}` : t.l} on ${UI.squareName(i)} picked up. ${SEL_TIP}, or tap another placed tile to swap them.`);
+  renderStaging();
+}
+// moves a placed tile to an empty square, or swaps it with the placed tile `other` that is on that square
+function moveStaged(t, to, other = null) {
+  if (!G.s || to < 0 || G.s.board[to] || (!other && G.staged.some((x) => x.i === to))) return false;
+  endReturn(); endFlip(); flushSettle();
+  const from = t.i;
+  const fromBox = animOn() && G.scene === 'game' ? cellScreenBox(from, R.STAGED_LIFT) : null, toBox = fromBox ? cellScreenBox(to, R.STAGED_LIFT) : null;
+  t.i = to; if (other) other.i = from;
+  G.boardSel = null; G.breakdown = false; G.hint = null; G.badPulse = null;
+  if (G.hoverInfo === SEL_TIP) { G.hoverInfo = null; clearTimeout(hoverTapTimer); }
+  forgetHint(G.s); clearToasts();
+  const s = G.s, sq = SQUARES[to], step = G.staged.length - 1;
+  const land = () => {
+    if (animOn()) { const now = performance.now(); G.settle.set(to, now); if (other) G.settle.set(from, now); G.settleUntil = Math.max(G.settleUntil, now + R.SETTLE_MS + 10); }
+    sfx('place', { pan: colPan(to), step, ...(sq && sq !== '.' && sq !== '*' ? { sq } : {}) }); buzz('stage');
+  };
+  updatePreview(); renderStaging();
+  if (fromBox && toBox) flyGhost({ l: t.blank ? '' : t.l, blank: t.blank }, fromBox, toBox, 120, { cellI: to, onLand: () => { if (G.scene === 'game' && G.s === s && G.staged.some((x) => x.i === to)) land(); } });
+  else land();
+  liveSay(other ? `${t.l} and ${other.l} swapped.` : `${t.l} moved to ${UI.squareName(to)}.`);
+  return true;
+}
 // a paid hint comes back after a reload only while its tiles are untouched: taking them back, or staging another tile, ends it
 function forgetHint(s) { if (s && s.hintStaged) { delete s.hintStaged; save(s); } }
-function recallAll() { G.breakdown = false; if (!G.staged.length) return; dropLanding(); endReturn(); endFlip(); flushSettle(); for (const t of [...G.staged]) G.order.push(t.k); G.staged = []; G.badPulse = null; G.hoverInfo = null; G.hoverBath = null; clearTimeout(hoverTapTimer); forgetHint(G.s); sfx('recall'); updatePreview(); renderStaging(); }
+function recallAll() { G.breakdown = false; G.boardSel = null; if (!G.staged.length) return; dropLanding(); endReturn(); endFlip(); flushSettle(); for (const t of [...G.staged]) G.order.push(t.k); G.staged = []; G.badPulse = null; G.hoverInfo = null; G.hoverBath = null; clearTimeout(hoverTapTimer); forgetHint(G.s); sfx('recall'); updatePreview(); renderStaging(); }
 function endFlip() {
   clearTimeout(G.flipTimer); G.flipTimer = 0;
   document.querySelectorAll('#rack .rtile').forEach((el) => {
@@ -2101,9 +2162,44 @@ function rackTileSize() {
   const rs = rk ? getComputedStyle(rk) : null, gap = rs ? (parseFloat(rs.columnGap) || parseFloat(rs.gap) || 6) : 6;
   return Math.max(36, Math.min(isNarrow() ? 52 : 60, Math.floor((w - pad - 6 * gap) / 7)));
 }
+// Feedback 2026-11-30 (the Steam ledger was cut off on phones): in the one-column layout the board takes the height the other
+// rows really use, measured here rather than guessed in the stylesheet, less a strip kept for the ledger (--ledger-min). A
+// ledger with little room becomes a one-line strip (#ledger.compact). Returns true when the board's size or the strip changed.
+const LEDGER_COMPACT_PX = 110, BOARD_MIN_PX = 180, BOARD_SCROLL_PX = 240;   // BOARD_MIN_PX matches the floor in main.css (--bw)
+function fitBoard() {
+  const app = $('#app'), led = $('#ledger');
+  if (!app || app.hidden || !led) return false;
+  const cs = getComputedStyle(app);
+  const oneColumn = cs.gridTemplateColumns.split(' ').filter((v) => parseFloat(v) > 0).length === 1;
+  const sig = () => `${app.style.getPropertyValue('--bh')}|${led.classList.contains('compact')}`;
+  const before = sig();
+  if (!oneColumn) { app.style.removeProperty('--bh'); led.classList.remove('compact'); }
+  else {
+    const rows = ['#topbar', '#springs', '#preview', '#rackbar', '#actions'].map((q) => $(q)).filter(Boolean);
+    const coach = $('#coach'), pv = $('#preview');
+    // the tips have a row of their own on tall phones; elsewhere they sit in the preview strip's place
+    if (coach && app.classList.contains('coaching') && getComputedStyle(coach).display !== 'none' && Math.abs(coach.getBoundingClientRect().top - pv.getBoundingClientRect().top) > 1) rows.push(coach);
+    const gap = parseFloat(cs.rowGap) || 0, padV = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    // every row, plus the board's and the ledger's: rows.length + 1 gaps. A row's content, not its box: a grid with no room
+    // left holds its rows at their minimum height, and the content would then not be counted (only the strip and the tips grow
+    // with their text; the Featured Springs drawer hangs out of #springs and is not part of its row)
+    const rowH = (el) => (el === pv || el === coach ? Math.max(el.getBoundingClientRect().height, el.scrollHeight) : el.getBoundingClientRect().height);
+    const chrome = rows.reduce((h, el) => h + rowH(el), 0) + gap * (rows.length + 1) + padV;
+    // the board gives way down to BOARD_MIN_PX so the ledger's strip fits; on a screen too short for even that (320x480) it
+    // keeps a playable BOARD_SCROLL_PX and the page scrolls to the ledger, as it did before (S6-12)
+    const avail = app.clientHeight - chrome, ledMin = parseFloat(cs.getPropertyValue('--ledger-min')) || 0;
+    const bh = avail - ledMin >= BOARD_MIN_PX ? Math.floor(avail - ledMin) : BOARD_SCROLL_PX;
+    app.style.setProperty('--bh', `${bh}px`);
+    const cw = app.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const bw = Math.min(cw, Math.max(BOARD_MIN_PX, bh));
+    led.classList.toggle('compact', avail - bw < LEDGER_COMPACT_PX);
+  }
+  return before !== sig();
+}
 function layout() {
   if (G.scene !== 'game') return;
   G.layoutCount = (G.layoutCount || 0) + 1;
+  fitBoard();
   const bw = $('#boardwrap'); if (art.ready('counter') && !bw.style.backgroundImage) bw.style.backgroundImage = `url(${art.src('counter')})`;
   const wrap = $('#boardwrap'), cv = $('#board');
   const W = wrap.clientWidth, H = wrap.clientHeight;
@@ -2200,7 +2296,7 @@ function frame(now) {
     const vp = minimapViewport();
     G.minimapView = vp;
     c2.setTransform(R.view.dpr, 0, 0, R.view.dpr, 0, 0);
-    R.drawMinimap(c2, G.s.board, G.staged, vp);
+    R.drawMinimap(c2, G.s.board, G.staged, vp, { fade: !!(G.drag && G.drag.active && (G.drag.from === 'rack' || G.drag.from === 'board')) });
   } else G.minimapView = null;
   if (G.anim.size && now < G.animUntil + 50) { G.chainAt = now; draw(); }
   else if (G.anim.size) G.anim.clear();
@@ -2224,6 +2320,7 @@ function drawData(now) {
     dragTile: G.drag && G.drag.active ? G.drag.tile : null, blocked: G.drag && G.drag.active ? G.drag.blocked : null,
     inspect: G.inspect >= 0 && !(G.drag && G.drag.active) && !G.s.board[G.inspect] && !G.staged.some((t) => t.i === G.inspect) ? G.inspect : null,
     anim: G.anim, settle: G.settle, now,
+    selCell: (() => { const t = selStaged(); return t && !(G.drag && G.drag.active) ? t.i : null; })(),
   };
 }
 function tick() { draw(); }
@@ -2624,6 +2721,15 @@ function minimapPanTo(x, y) {
   R.clampView();
   draw();
 }
+// the minimap's place, kept between games; two quick taps on its grip put it back in the bottom-left corner
+let miniTapAt = 0;
+function saveMinimapPlace() { G.settings.mini = { fx: +R.view.mini.fx.toFixed(4), fy: +R.view.mini.fy.toFixed(4) }; saveSettings(); }
+function minimoveUp(d) {
+  if (d.moved) { miniTapAt = 0; saveMinimapPlace(); draw(); return; }
+  const now = performance.now();
+  if (now - miniTapAt < DOUBLE_TAP_MS) { miniTapAt = 0; R.view.mini = { fx: 0, fy: 1 }; G.settings.mini = null; saveSettings(); liveSay('Board map back in the corner.'); draw(); }
+  else miniTapAt = now;
+}
 function boardDown(e) {
   if (G.scene !== 'game') return;
   // a press on the tile still in flight takes it back (a tap) or lifts it (a drag): that tile does not land
@@ -2633,7 +2739,14 @@ function boardDown(e) {
   else if (G.pinch || (G.drag && G.drag.from !== 'pan')) return;   // a tile is in hand, or a pinch is on: ignore more fingers
   unlock();
   const [x, y] = boardPoint(e);
-  if (G.pointers.size === 0 && R.minimapHit(x, y)) {
+  const mini = G.pointers.size === 0 ? R.minimapHit(x, y) : false;
+  if (mini === 'grip') {
+    const m = R.minimapBox();
+    G.drag = { from: 'minimove', move: G.s && G.s.move, x0: e.clientX, y0: e.clientY, offX: x - m.left, offY: y - m.top, id: e.pointerId, touch: e.pointerType === 'touch', active: true, moved: false };
+    capture($('#board'), e.pointerId);
+    return;
+  }
+  if (mini) {
     G.drag = { from: 'minimap', move: G.s && G.s.move, x0: e.clientX, y0: e.clientY, id: e.pointerId, touch: e.pointerType === 'touch', active: true };
     capture($('#board'), e.pointerId);
     minimapPanTo(x, y);
@@ -2704,8 +2817,9 @@ function hoverSquare(e) {
   const b = $('#board'), r = b.getBoundingClientRect();
   const mx = e.clientX - r.left, my = e.clientY - r.top;
   const onBoard = e.target === b && mx >= 0 && my >= 0 && mx <= r.width && my <= r.height;
-  if (onBoard && R.minimapHit(mx, my)) {
-    b.style.cursor = 'pointer';
+  const miniHit = onBoard ? R.minimapHit(mx, my) : false;
+  if (miniHit) {
+    b.style.cursor = miniHit === 'grip' ? 'move' : 'pointer';
     if (G.hoverInfo !== null || G.hoverBath !== null) { G.hoverInfo = null; G.hoverBath = null; renderPreview(); }
     setInspect(-1);
     return;
@@ -2876,7 +2990,8 @@ function cancelDrag() {
   if (!d) return;
   G.drag = null;
   try { if ($('#app').hasPointerCapture(d.id)) $('#app').releasePointerCapture(d.id); } catch (err) { /* gone */ }
-  if (!d.active || d.from === 'pan' || d.from === 'minimap') return;
+  if (d.from === 'minimove' && d.moved) saveMinimapPlace();
+  if (!d.active || d.from === 'pan' || d.from === 'minimap' || d.from === 'minimove') return;
   if (d.from === 'board' && G.s && !G.s.board[d.i] && !G.staged.some((t) => t.i === d.i || t.k === d.k)) G.staged.push({ k: d.k, i: d.i, l: d.tile.l, blank: d.tile.blank });
   else if (!G.order.includes(d.k) && !G.staged.some((t) => t.k === d.k)) G.order.splice(slot(d), 0, d.k);
   const gh = $('#ghost');
@@ -2907,10 +3022,17 @@ function onMove(e) {
   }
   if (!d || e.pointerId !== d.id) return;
   // a mouse moving with no button held: the button came up where we could not see it (outside the window)
-  if (e.pointerType === 'mouse' && !e.buttons) { const pan = (d.from === 'pan' || d.from === 'minimap') && d.active; cancelDrag(); if (pan) layout(); draw(); return; }
+  if (e.pointerType === 'mouse' && !e.buttons) { const pan = (d.from === 'pan' || d.from === 'minimap' || d.from === 'minimove') && d.active; cancelDrag(); if (pan) layout(); draw(); return; }
   if (d.from === 'minimap') {
     const [x, y] = boardPoint(e);
     minimapPanTo(x, y);
+    return;
+  }
+  if (d.from === 'minimove') {
+    if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 4) return;
+    d.moved = true;
+    const [x, y] = boardPoint(e);
+    R.minimapPlace(x - d.offX, y - d.offY); draw();
     return;
   }
   const dist = Math.hypot(e.clientX - d.x0, e.clientY - d.y0);
@@ -2926,7 +3048,7 @@ function onMove(e) {
     // the tile may have moved since the press (typed onto the board, recalled): then there is nothing to lift
     if (d.from === 'board' ? !G.staged.some((t) => t.i === d.i && t.k === d.k) : !G.order.includes(d.k)) { G.drag = null; return; }
     d.active = true;
-    clearToasts(); G.breakdown = false;
+    clearToasts(); G.breakdown = false; G.boardSel = null;
     if (G.springsOpen) syncSpringsDrawer(false);
     if (d.from === 'board') { G.staged = G.staged.filter((t) => t.i !== d.i); if (coarseInput(e)) buzz('pick'); }
     else { d.pos0 = G.order.indexOf(d.k); G.order = G.order.filter((x) => x !== d.k); if (d.wasSelected) { sfx('pick'); if (d.coarse) buzz('pick'); } }
@@ -2991,6 +3113,7 @@ function onUp(e) {
   if (!d || e.pointerId !== d.id) return;
   G.drag = null;
   if (d.from === 'minimap') { layout(); return; }
+  if (d.from === 'minimove') { minimoveUp(d); return; }
   if (d.active && d.from !== 'pan') {
     // drop on exactly the square the ghost showed
     if (d.target != null) {
@@ -3016,12 +3139,13 @@ function onUp(e) {
   // a tap
   if (d.from === 'rack') {
     if (!waitSeat()) {
+      dropBoardSel();
       if (G.selected === d.k) { G.selected = null; sfx('unpick'); }
       else G.selected = d.k;
     }
     renderRack(); return;
   }
-  if (d.from === 'board') { unstage(d.i); return; }
+  if (d.from === 'board') { tapStaged(d.i, d.touch); return; }
   const [x, y] = boardPoint(e);
   const i = pick(x, y);
   // W2-S3-05: optional zero-scope desk-bell ding + plunger bob when the bell sits inside frame on desktop 3D.
@@ -3030,6 +3154,14 @@ function onUp(e) {
     return;
   }
   if (doubleTapZoom(d, e, i)) return;
+  // a placed tile is picked up: a tap on an empty square moves it there; a played tile's square is taken; off the board lets it go
+  const held = selStaged();
+  if (held) {
+    if (i < 0) { dropBoardSel(); return; }
+    if (G.s.board[i]) { flash('That square is taken.', 2200); oops(); return; }
+    moveStaged(held, i);
+    return;
+  }
   if (G.selected != null && humanCanAct() && i >= 0) {
     const selK = G.selected, fromEl = document.querySelector(`#rack .rtile[data-k="${selK}"]`);
     const fromBox = animOn() && fromEl ? fromEl.getBoundingClientRect() : null;
@@ -3170,7 +3302,7 @@ function onKey(e) {
       } else { flash('That square already has a tile.'); oops(); }
     } else doPlay();
   }
-  else if (k === 'Escape') { e.preventDefault(); if (closeBreakdown()) return; if (G.staged.length) recallAll(); else openDialog('pause'); }
+  else if (k === 'Escape') { e.preventDefault(); if (closeBreakdown()) return; if (selStaged()) { dropBoardSel(); return; } if (G.staged.length) recallAll(); else openDialog('pause'); }
   else if (k === 'Backspace') {
     e.preventDefault();
     const t = G.staged[G.staged.length - 1];
@@ -3284,6 +3416,12 @@ function wireStatic() {
     if (steam.on) { cancelAnimationFrame(steam.raf); steamLoop(now); }
   };
   window.addEventListener('resize', () => { if (!resizeRaf) resizeRaf = requestAnimationFrame(resized); });
+  // a row above or below the board can change height without the window changing (a two-line turn line, the tips, the text
+  // size): the board is fitted again, and laid out again only when that changed its size
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(() => { if (G.scene === 'game' && !resizeRaf && fitBoard()) resizeRaf = requestAnimationFrame(resized); });
+    for (const q of ['#topbar', '#springs', '#preview', '#rackbar', '#actions', '#coach']) { const el = $(q); if (el) ro.observe(el); }
+  }
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applySettings);
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', applySettings);
   // no text selection, callouts or context menus on the game screen (phones)
@@ -3296,7 +3434,7 @@ const idle = () => G.ready && !art.loading && performance.now() - (G.dialogAt ||
 window.__game = {
   seed(n) { G.nextSeed = n >>> 0; resetFxRng(G.nextSeed || 47); return true; },
   getState() {
-    return JSON.parse(JSON.stringify({ scene: G.scene, dialog: G.dialog, game: G.s, staged: G.staged, order: G.order, preview: G.preview, settings: G.settings,
+    return JSON.parse(JSON.stringify({ scene: G.scene, dialog: G.dialog, game: G.s, staged: G.staged, order: G.order, boardSel: (() => { const t = selStaged(); return t ? t.i : null; })(), preview: G.preview, settings: G.settings,
       view: { zoom: R.view.zoom, cx: R.view.cx, cy: R.view.cy, W: R.view.W, H: R.view.H, mode3d: B3.B3.on, reason3d: B3.B3.reason }, aiThinking: G.aiBusy, aiHeld: !!G.aiHeld, pulse: !!G.lastPulse, badPulse: G.badPulse ? { cells: G.badPulse.cells.slice(), dur: G.badPulse.dur } : null, aiWait: { reply: !!G.aiFire, turn: !!(G.turnWait && G.turnWait.fromAi) }, ready: G.ready, privacy: G.privacy,
       drag: G.drag && G.drag.active ? { from: G.drag.from, target: G.drag.target, blocked: G.drag.blocked, lift: G.drag.lift, size: G.drag.size, rackSlot: G.drag.rackSlot ?? null } : null,
       ai: aiClient.mode, dictMs: G.dictMs, toast: $('#toast').textContent, sweeps: steam.sweeps.length, sweepCells: steam.sweeps.length ? steam.sweeps[0].cells.slice() : [], flashes: steam.flashes.length, fx: { on: steam.on, parts: steam.parts.length, maxParts: MAX_PARTICLES, stamps: !!_fxStamps, shapes: FX_SHAPES, flashShapes: steam.flashes.map((f) => f.shape), flashDurs: steam.flashes.map((f) => f.dur), lastTier: steam.lastTier, lastEvent: steam.lastEvent, sparkKinds: steam.parts.filter((p) => p.kind === 'spark').length, steamKinds: steam.parts.filter((p) => p.kind === 'steam').length, wispKinds: steam.parts.filter((p) => p.kind === 'wisp').length, seeded: !!(window.__TEST__ || G.fxFrozen != null), rngSeed: steam.rngSeed, sample: steam.parts.slice(0, 6).map((p) => ({ kind: p.kind, i: p.i, x: +p.x.toFixed(4), y: +p.y.toFixed(4), vx: +p.vx.toFixed(4), vy: +p.vy.toFixed(4), r: +p.r.toFixed(4), max: +p.max.toFixed(4), rot: +(p.rot || 0).toFixed(4) })) }, arcs: steam.arcs.length, arcLog: steam.arcLog.slice(-6), wisps: steam.parts.filter((p) => p.kind !== 'spark').map((p) => p.i), sparks: steam.parts.filter((p) => p.kind === 'spark').length, sweepAt: steam.sweeps.length ? steam.sweeps[0].t0 : null, lastLine: G.lastLine || null, sfx: audio.played.slice(-10) }));

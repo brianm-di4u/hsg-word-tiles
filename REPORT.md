@@ -106,6 +106,27 @@ VISUAL-REPORT.md refer to the previous art.
 
 `npm test`: 115/115 passed.
 
+## Update: phone feedback (2026-11-30)
+
+A player on a phone reported three problems; each is fixed at its cause (`tests/mobile-feedback.test.mjs`).
+
+- **The Steam ledger was cut off.** The phone board was sized by `calc(100dvh - 346px)`, a guess that reserved room
+  for every row except the ledger, so the ledger got what was left: 24 px at 390×640. `fitBoard()` (`src/js/main.js`)
+  now measures the rows above and below the board (and the tips when they have a row of their own), and the board
+  takes what remains less a 52 px strip kept for the ledger; on short screens (320×568) the board gives way
+  down to 180 px rather than push the ledger off; where not even that fits (320×480) it keeps 240 px and the page scrolls. A ResizeObserver refits it when a row changes height
+  (text size, a two-line turn line, the tips). A ledger with under 110 px is one strip: the newest plays scroll
+  beside the All button. The owner chose this over a ledger button or a scrolling page; the board gives up about
+  30 px on short phones (294 to 266 px at 390×640) and nothing on tall ones. Landscape and desktop layouts are unchanged.
+- **The zoom map covered the board.** The minimap was fixed bottom-left, and taps under it panned the view. It now has
+  a dotted grip strip: dragging the grip moves it anywhere on the board, the place is kept in the settings
+  (`mini`), and two quick taps on the grip put it back. A press on the map still moves the view. While a tile is in
+  hand the map is see-through, as drops under it land on the board.
+- **A tap on a placed tile sent it back to the rack.** A tap now picks it up (teal halo, and a hint in the strip):
+  a tap on an empty square moves it there, a tap on another placed tile swaps the two, a second tap takes it back,
+  and a tap off the board or Escape lets it go. With a rack tile selected, a tap on a placed tile replaces it. The
+  in-game help and MECHANICS §4 describe it; five older tests that tapped once to recall now tap twice.
+
 ## Known gaps
 - The early 52.5/80 visual review was superseded by Waves 1–5 material, layout, and owner-approved art updates (`title.webp`, `card-club.webp`, `terrazzo.webp`); physical handset touch and thermal checks remain on the release checklist (`REFINEMENT-2026-11.md`).
 - The lobby, table, and dusk music renders were listened to and approved by the owner on 2026-11-25 (`OQ-WF7-W3-06`), while live interactive SFX/Night ambience (`OQ-WF6-03`) and an NVDA/VoiceOver screen-reader pass remain on the pre-release human sign-off checklist (`W6-S1-03`).

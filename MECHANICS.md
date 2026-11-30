@@ -91,7 +91,10 @@ word shows.
 
 ## 4. Input
 - **Pointer (mouse and touch):** drag a rack tile onto a square; drag a staged tile to move it or back
-  to the rack; tap a rack tile then tap a square; tap a staged tile to recall it. Drops act on
+  to the rack; tap a rack tile then tap a square. Tapping a staged tile picks it up (teal halo): a tap on an
+  empty square moves it there, a tap on another staged tile swaps the two, a tap on it again recalls it, a tap
+  off the board or Escape lets it go; with a rack tile selected, a tap on a staged tile replaces it (the staged
+  tile goes back to that rack slot). Feedback 2026-11-30. Drops act on
   `pointerup` (touch quirk in LESSONS). A blank asks for its letter in a small dialog; it stays on the rack
   until a letter is picked, so Cancel leaves it there.
 - **A drag always ends with the tile somewhere.** A rack drag is captured on `#app` and the button it started
@@ -108,10 +111,17 @@ word shows.
   with the finger on the rack a tile still over the grid lands on the board (short phones' bottom rows sit right
   above the rack), otherwise it reorders the rack. A missed drop flies back to its rack slot (200 ms). Tiles placed
   while the computer's tiles are still landing stay put. Pinch 1×–2.4× is optional;
-  one finger pans when zoomed; auto-pan near edges while dragging when zoomed.
+  one finger pans when zoomed; auto-pan near edges while dragging when zoomed. Zoomed past 1.2× a small map of
+  the board shows; a press on the map moves the view there, and its dotted grip strip drags the map anywhere on
+  the board (kept in the settings; two quick taps on the grip put it back bottom-left). While a tile is in hand
+  the map is see-through.
+- **Phone layout:** the board takes the height the other rows leave, measured at run time, less a 52 px strip kept
+  for the Steam ledger (on short screens the board gives way down to 180 px first; where not even that fits, as at 320×480, it keeps
+  240 px and the page scrolls); a ledger with under 110 px is one strip (newest plays beside the All button). Feedback
+  2026-11-30: the ledger had been squeezed to 24 px at 390×640.
 - **Keyboard:** arrow keys move a board cursor; letters place rack tiles at the cursor and advance it;
   Space flips direction (→ / ↓); Backspace recalls the last staged tile; Enter plays; Esc closes the score
-  breakdown if it is open, else recalls all;
+  breakdown if it is open, else lets go of a picked-up staged tile, else recalls all;
   S swap, P pass, H hint, ? help, M menu. Every button is reachable with Tab.
 
 ## 5. Rendering

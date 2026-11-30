@@ -523,6 +523,8 @@ export const tests = [
       t.expect(/120ms/.test(tapFly.tr), `tap-to-place uses <=140ms flyGhost (${tapFly.tr})`);
 
       // Single unstage() via tap on staged tile -> 130ms flyGhost, interruptible on Frame 1
+      // (feedback 2026-11-30: the first tap picks the tile up, the second takes it back)
+      await t.page.mouse.click(cellPt[0], cellPt[1]);
       await t.page.mouse.click(cellPt[0], cellPt[1]);
       const unFly = await t.page.evaluate(() => {
         const gh = document.querySelector('#ghost');

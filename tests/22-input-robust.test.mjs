@@ -472,10 +472,10 @@ export const tests = [
       }
       let s = await t.state();
       t.equal(s.staged.length, 4, 'four tiles placed by taps');
-      await t.tap(await t.game('act', 'screen', CENTER));
-      await t.tap(await t.game('act', 'screen', CENTER + 1));
+      // a tap picks a placed tile up and a second tap on it recalls it (feedback 2026-11-30)
+      for (const c of [CENTER, CENTER + 1]) { const p = await t.game('act', 'screen', c); await t.tap(p); await t.tap(p); }
       await inv(t, 'fast taps');
-      t.equal((await t.state()).staged.length, 2, 'two recalled by tapping');
+      t.equal((await t.state()).staged.length, 2, 'two recalled by tapping twice');
       // rotate the phone while a tile is lifted
       const f = fingers(t);
       await liftRack(t, f, 0, CENTER + 20);
