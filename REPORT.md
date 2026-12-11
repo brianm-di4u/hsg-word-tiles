@@ -181,19 +181,21 @@ than tall, `(max-height: 359px) and (min-width: 640px) and (min-aspect-ratio: 1/
   256 px, 76×54 at 300; Recall takes Shuffle's place as before). The board keeps its size (244 px at 863×256, 288 px at
   844×300), the rack its 52 px tiles, and the top bar, Featured Springs and the strip their heights, in the middle column.
 - `fitBoard()` measures the height left under the rack: with room for the All button the Steam ledger is the one-line
-  strip of the phone layout (63 px at 844×300); with less (863×256) it is left out (`#ledger.squeezed`), and the Paused
+  strip of the phone layout (73 px at 844×300); with less (863×256) it is left out (`#ledger.squeezed`), and the Paused
   menu's Steam ledger opens it. 863 px wide also matched the short-desktop rule, which showed the hidden score cards as an
   empty implicit grid row; they are hidden here (the scores are in the top bar).
 - The title's menu takes two columns beside the painting (New game or Continue across both), with 6 px screen padding, so
   every item is on the first screen with or without Continue.
 - Dialogs: 6 px top and bottom room, less padding, a 32 px painted band; the Paused menu is three buttons wide (44 px
   tall); the blank tile's letters are 13 to a row; Swap fits as it is. The Featured Springs drawer scrolls inside the frame.
-- The bag line's tap area ends at the Featured Springs bar (4 px of its padding moved to a matching negative margin).
+- The rows beside the board are 2 px apart (was 4) and the rack's rail sits 2 px lower, so 130% text fits with Linux CI
+  fonts too; the bag line's tap area ends at the Featured Springs bar (2 px of its padding moved to a matching negative
+  margin; it overlapped the bar by 2 px).
 - The Android insets hold: the board 32 px from the left edge and the action column 32 px from the right (at both sizes).
 
 **Measurements** (mobile emulation, before → after). 863×256: actions 5 × 114×44 at y 231–275 (19 px below the frame) →
 76×46 at x 781–857, y 6–250; table scroll 39 → 0 px; board 244 px at y 20 → 244 px at y 6; title scroll 84 → 0 px.
-844×300: actions 5 × 104×44 at y 231–275 → 76×54 at x 762–838, y 6–294; ledger 16 px sliver → 63 px strip; Paused menu,
+844×300: actions 5 × 104×44 at y 231–275 → 76×54 at x 762–838, y 6–294; ledger 16 px sliver → 73 px strip; Paused menu,
 blank and Swap dialogs inside the frame. 412×915, 915×412, 1280×800 and 1440×900 (title and game, phone and desktop
 emulation): every measured box (top bar, board, strip, rack, actions and each action button, ledger, each rack tile,
 each title control) identical before and after.
