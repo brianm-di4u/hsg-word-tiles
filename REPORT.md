@@ -159,9 +159,51 @@ to a player the browser "exited" mid-game. iPhone has no side-edge Back gesture.
 863×256 (title, game and the menu), nothing overflows, and without Android the board keeps its place; one Back is caught
 with a tile in hand (the tile returns, the game is untouched, the notice shows), Back closes the menu with no notice and
 leaves Help for the board, and the next Back leaves the page; the guard never arms on the title or results screen and
-steps off its entry on returning to the title and at the end of a game; the 863×256 player frame scrolls 39 px with or
-without the insets (the action row; unchanged). 3/3 pass (Chromium); `mobile-feedback`, `13-input` and `22-input-robust` were
+steps off its entry on returning to the title and at the end of a game; the 863×256 player frame scrolled 39 px with or
+without the insets (the action row; fixed in "Fix: short-landscape layout" below, where it no longer scrolls). 3/3 pass (Chromium); `mobile-feedback`, `13-input` and `22-input-robust` were
 re-run for the layout and input changes.
+
+## Fix: short-landscape layout (2026-12-11)
+
+**Problem.** The website's player held sideways gives the game a frame of about 863×256 (844×300 on other phones). The
+sideways layout put the board on the left and stacked the top bar, Featured Springs, the strip, the rack and the action
+row on the right: ~300 px of rows in a 256 px frame. At 863×256 the table scrolled 39 px, the action row (Shuffle, Swap,
+Pass, Hint, Play) sat at y 231–275, its lower 19 px below the frame, the Steam ledger (279–295) was off the frame
+entirely and the board, centred on the overflowing rows, ran 8 px past the bottom. The title's menu scrolled 84 px
+("About & sources" at 256–300). At both sizes the Paused menu's lower rows (How to play, Settings, Save and quit: 288–392),
+the blank tile's Cancel (285–333) and, at 256, Swap's two buttons (242–290) and the letters S–Z were below the frame; at
+844×300 the ledger was a 16 px sliver with its All button cut off. The bag line's enlarged tap area overlapped the
+Featured Springs bar by 2 px.
+
+**What changed** (`src/styles/main.css`, `src/js/main.js`; only frames 359 px tall or less, 640 px wide or more and wider
+than tall, `(max-height: 359px) and (min-width: 640px) and (min-aspect-ratio: 1/1)`):
+- The actions stand in a 76 px column of their own at the right edge, the full height of the frame (five 76×46 buttons at
+  256 px, 76×54 at 300; Recall takes Shuffle's place as before). The board keeps its size (244 px at 863×256, 288 px at
+  844×300), the rack its 52 px tiles, and the top bar, Featured Springs and the strip their heights, in the middle column.
+- `fitBoard()` measures the height left under the rack: with room for the All button the Steam ledger is the one-line
+  strip of the phone layout (63 px at 844×300); with less (863×256) it is left out (`#ledger.squeezed`), and the Paused
+  menu's Steam ledger opens it. 863 px wide also matched the short-desktop rule, which showed the hidden score cards as an
+  empty implicit grid row; they are hidden here (the scores are in the top bar).
+- The title's menu takes two columns beside the painting (New game or Continue across both), with 6 px screen padding, so
+  every item is on the first screen with or without Continue.
+- Dialogs: 6 px top and bottom room, less padding, a 32 px painted band; the Paused menu is three buttons wide (44 px
+  tall); the blank tile's letters are 13 to a row; Swap fits as it is. The Featured Springs drawer scrolls inside the frame.
+- The bag line's tap area ends at the Featured Springs bar (4 px of its padding moved to a matching negative margin).
+- The Android insets hold: the board 32 px from the left edge and the action column 32 px from the right (at both sizes).
+
+**Measurements** (mobile emulation, before → after). 863×256: actions 5 × 114×44 at y 231–275 (19 px below the frame) →
+76×46 at x 781–857, y 6–250; table scroll 39 → 0 px; board 244 px at y 20 → 244 px at y 6; title scroll 84 → 0 px.
+844×300: actions 5 × 104×44 at y 231–275 → 76×54 at x 762–838, y 6–294; ledger 16 px sliver → 63 px strip; Paused menu,
+blank and Swap dialogs inside the frame. 412×915, 915×412, 1280×800 and 1440×900 (title and game, phone and desktop
+emulation): every measured box (top bar, board, strip, rack, actions and each action button, ledger, each rack tile,
+each title control) identical before and after.
+
+**Tests.** `tests/short-landscape.test.mjs`: at 863×256 and 844×300, with Android on and off, every control of the title
+(with and without Continue), the table, a staged play (Play shows its points), the Paused menu, Swap and the blank tile
+dialog is inside the frame, at least 40 px (the bag line is a link with a 44 px tap area), and overlaps no other; the board
+is square, inside the frame and at least 240 px, rack tiles at least 44 px, the table does not scroll, the ledger is a
+usable strip or left out, the Featured Springs drawer ends inside the frame, and on Android the side insets hold; the same
+with the newcomer tips showing and at 130% text; at 915×412 the action row is under the rack as before.
 
 ## Known gaps
 - The early 52.5/80 visual review was superseded by Waves 1–5 material, layout, and owner-approved art updates (`title.webp`, `card-club.webp`, `terrazzo.webp`); physical handset touch and thermal checks remain on the release checklist (`REFINEMENT-2026-11.md`).

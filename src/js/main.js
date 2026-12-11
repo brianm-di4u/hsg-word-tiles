@@ -2171,14 +2171,27 @@ function rackTileSize() {
 // rows really use, measured here rather than guessed in the stylesheet, less a strip kept for the ledger (--ledger-min). A
 // ledger with little room becomes a one-line strip (#ledger.compact). Returns true when the board's size or the strip changed.
 const LEDGER_COMPACT_PX = 110, BOARD_MIN_PX = 180, BOARD_SCROLL_PX = 240;   // BOARD_MIN_PX matches the floor in main.css (--bw)
+// Short landscape (the website's sideways player, 863x256; main.css has the same query): the ledger keeps the height under the
+// rack. It is the one-line strip when the All button fits there, and is left out (#ledger.squeezed) when it does not; the
+// Paused menu still opens it.
+const SHORT_LANDSCAPE = '(max-height: 359px) and (min-width: 640px) and (min-aspect-ratio: 1/1)', LEDGER_STRIP_PX = 52;
 function fitBoard() {
   const app = $('#app'), led = $('#ledger');
   if (!app || app.hidden || !led) return false;
   const cs = getComputedStyle(app);
   const oneColumn = cs.gridTemplateColumns.split(' ').filter((v) => parseFloat(v) > 0).length === 1;
-  const sig = () => `${app.style.getPropertyValue('--bh')}|${led.classList.contains('compact')}`;
+  const sig = () => `${app.style.getPropertyValue('--bh')}|${led.classList.contains('compact')}|${led.classList.contains('squeezed')}`;
   const before = sig();
-  if (!oneColumn) { app.style.removeProperty('--bh'); led.classList.remove('compact'); }
+  if (!oneColumn) {
+    app.style.removeProperty('--bh');
+    let room = null;
+    if (matchMedia(SHORT_LANDSCAPE).matches) {
+      const rack = $('#rackbar').getBoundingClientRect();
+      room = app.getBoundingClientRect().bottom - parseFloat(cs.paddingBottom) - (parseFloat(cs.rowGap) || 0) - (rack.bottom + app.scrollTop);
+    }
+    led.classList.toggle('compact', room != null && room >= LEDGER_STRIP_PX);
+    led.classList.toggle('squeezed', room != null && room < LEDGER_STRIP_PX);
+  }
   else {
     const rows = ['#topbar', '#springs', '#preview', '#rackbar', '#actions'].map((q) => $(q)).filter(Boolean);
     const coach = $('#coach'), pv = $('#preview');
