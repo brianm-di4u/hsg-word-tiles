@@ -1412,7 +1412,10 @@ html.android #app { padding-left: max(10px, env(safe-area-inset-left), var(--edg
     grid-template-columns: auto minmax(var(--ctrl), 1fr) var(--act);
     grid-template-rows: auto auto auto auto minmax(0, 1fr);
     grid-template-areas: "board top actions" "board springs actions" "board preview actions" "board rack actions" "board ledger actions";
+    row-gap: 2px;   /* the rows beside the board need every pixel at 130% text */
   }
+  #rackbar { padding-bottom: 16px; }
+  #rackbar::after { bottom: 5px; }
   #boardwrap, html.android #boardwrap {
     --side: min(
       calc(100dvh - max(6px, env(safe-area-inset-top)) - max(6px, env(safe-area-inset-bottom))),
@@ -1423,7 +1426,7 @@ html.android #app { padding-left: max(10px, env(safe-area-inset-left), var(--edg
   #actions { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); align-content: stretch; }
   #ledger.squeezed, #app.coaching #ledger.squeezed { display: none; }   /* no room for the strip under the rack (fitBoard in main.js) */
   /* the bag line's larger tap area ends where the Featured Springs bar begins (it overlapped it by 2 px) */
-  #turnline .bag-btn:not(.phase-final):not(.phase-empty) { padding-bottom: 4px; margin-bottom: -4px; }
+  #turnline .bag-btn:not(.phase-final):not(.phase-empty) { padding-bottom: 2px; margin-bottom: -2px; }
   /* the Featured Springs drawer scrolls inside the frame rather than hanging below it */
   .springs-drawer { max-height: calc(100dvh - 130px); overflow-y: auto; overscroll-behavior: contain; }
   /* dialogs: less padding and a thinner painted band, so the Paused menu, Swap and the blank's letters fit the frame */
