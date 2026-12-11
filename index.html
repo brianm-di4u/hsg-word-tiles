@@ -1412,6 +1412,59 @@ html.android #app { padding-left: max(10px, env(safe-area-inset-left), var(--edg
   html.android #rackbar { padding-left: 3px; padding-right: 3px; }
 }
 
+/* ---------- short landscape: the site's sideways player (863x256, 844x300) ----------
+   Held sideways in the website's player the frame is only ~256 px tall, and the right-hand column (top bar, Featured Springs,
+   strip, rack, actions) is ~300 px, so the action row sat below the frame. Here the actions stand in a column of their own at
+   the right edge, beside the rack, and the other rows keep their sizes; the board is as tall as the frame, as before. The
+   title's menu goes into two columns beside the painting so every item is on the screen. Taller frames are unchanged. */
+@media (max-height: 359px) and (min-width: 640px) and (min-aspect-ratio: 1/1) {
+  #app, #app.coaching {
+    --act: 76px;
+    grid-template-columns: auto minmax(var(--ctrl), 1fr) var(--act);
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    grid-template-areas: "board top actions" "board springs actions" "board preview actions" "board rack actions" "board ledger actions";
+    row-gap: 2px;   /* the rows beside the board need every pixel at 130% text */
+  }
+  #rackbar { padding-bottom: 16px; }
+  #rackbar::after { bottom: 5px; }
+  #boardwrap, html.android #boardwrap {
+    --side: min(
+      calc(100dvh - max(6px, env(safe-area-inset-top)) - max(6px, env(safe-area-inset-bottom))),
+      calc(100vw - max(6px, env(safe-area-inset-left), var(--edge-guard, 0px)) - max(6px, env(safe-area-inset-right), var(--edge-guard, 0px)) - 12px - var(--ctrl) - var(--act))
+    );
+  }
+  #scores { display: none; }   /* the scores are in the top bar (863 px wide also matches the short-desktop rule, which shows them) */
+  #actions { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); align-content: stretch; }
+  #ledger.squeezed, #app.coaching #ledger.squeezed { display: none; }   /* no room for the strip under the rack (fitBoard in main.js) */
+  /* the bag line's larger tap area ends where the Featured Springs bar begins (it overlapped it by 2 px) */
+  #turnline .bag-btn:not(.phase-final):not(.phase-empty) { padding-bottom: 2px; margin-bottom: -2px; }
+  /* the Featured Springs drawer scrolls inside the frame rather than hanging below it */
+  .springs-drawer { max-height: calc(100dvh - 130px); overflow-y: auto; overscroll-behavior: contain; }
+  /* dialogs: less padding and a thinner painted band, so the Paused menu, Swap and the blank's letters fit the frame */
+  #modal { padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  .dialog { padding: 10px 16px; }
+  .dialog .sheet-art { height: 32px; margin: -10px -16px 6px; }
+  .dialog h2 { font-size: 1.3rem; margin-bottom: 2px; }
+  .dialog p { margin: 4px 0; }
+  .dialog .dlg-btns { margin-top: 8px; }
+  .dialog .dlg-btns .btn { min-height: 44px; padding: 4px 16px; }
+  .dialog .swap-tiles, .dialog .letters { margin: 6px 0; gap: 6px; }
+  .card.dialog.blank, .card.dialog.pause { max-width: 700px; }
+  .pause .menu { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .pause .menu .row2 { display: contents; }
+  .pause .menu .btn { min-height: 44px; padding: 2px 8px; }
+  .pause .menu > .btn.primary { grid-column: 1 / -1; }
+  .pause .menu:not(:has([data-open="tracker"])) > .btn.quiet { grid-column: span 2; }
+  /* the title: the screen's padding comes in and the menu takes two columns */
+  #screen:has(> .title) { padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  .title { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+  .title-card { max-height: calc(100dvh - max(12px, env(safe-area-inset-top) + env(safe-area-inset-bottom) + 12px)); }
+  .title .menu { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px; }
+  .title .menu .row2 { display: contents; }
+  .title .menu .btn { padding: 2px 8px; }
+  .title .menu > .btn.primary:first-child, .title .menu:has(> [data-go="continue"]) > .btn.link { grid-column: 1 / -1; }   /* with Continue, About & sources has a row of its own */
+}
+
 </style>
 </head>
 <body>
@@ -13219,14 +13272,24 @@ function rackTileSize() {
   return Math.max(36, Math.min(isNarrow() ? 52 : 60, Math.floor((w - pad - 6 * gap) / 7)));
 }
 const LEDGER_COMPACT_PX = 110, BOARD_MIN_PX = 180, BOARD_SCROLL_PX = 240;   // BOARD_MIN_PX matches the floor in main.css (--bw)
+const SHORT_LANDSCAPE = '(max-height: 359px) and (min-width: 640px) and (min-aspect-ratio: 1/1)', LEDGER_STRIP_PX = 52;
 function fitBoard() {
   const app = $('#app'), led = $('#ledger');
   if (!app || app.hidden || !led) return false;
   const cs = getComputedStyle(app);
   const oneColumn = cs.gridTemplateColumns.split(' ').filter((v) => parseFloat(v) > 0).length === 1;
-  const sig = () => `${app.style.getPropertyValue('--bh')}|${led.classList.contains('compact')}`;
+  const sig = () => `${app.style.getPropertyValue('--bh')}|${led.classList.contains('compact')}|${led.classList.contains('squeezed')}`;
   const before = sig();
-  if (!oneColumn) { app.style.removeProperty('--bh'); led.classList.remove('compact'); }
+  if (!oneColumn) {
+    app.style.removeProperty('--bh');
+    let room = null;
+    if (matchMedia(SHORT_LANDSCAPE).matches) {
+      const rack = $('#rackbar').getBoundingClientRect();
+      room = app.getBoundingClientRect().bottom - parseFloat(cs.paddingBottom) - (parseFloat(cs.rowGap) || 0) - (rack.bottom + app.scrollTop);
+    }
+    led.classList.toggle('compact', room != null && room >= LEDGER_STRIP_PX);
+    led.classList.toggle('squeezed', room != null && room < LEDGER_STRIP_PX);
+  }
   else {
     const rows = ['#topbar', '#springs', '#preview', '#rackbar', '#actions'].map((q) => $(q)).filter(Boolean);
     const coach = $('#coach'), pv = $('#preview');
