@@ -199,3 +199,4 @@ mulberry32, two streams stored in the state: `rng.bag` (bag order, featured pick
 | `act('moves', limit)` | the AI's ranked move list for the current rack |
 | `act('freezeFx', t)` | freeze ambient steam at time t (screenshots) |
 | `act('open', name, arg)` / `act('close')` | dialogs: `pause`, `swap`, `blank`, `fact` (form), `score` |
+| `backGuard(opts)` | the Android Back guard: `{ android, armed, onEntry, live, arms, caught }`; `{ android: true/false }` turns the Android behaviour (guard and edge insets, `html.android`) on or off, `{ arm: true }` arms it now if a game is live |
