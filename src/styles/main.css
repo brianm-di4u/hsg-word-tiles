@@ -1373,3 +1373,30 @@ body.reduce .pop.themed { animation: pop-fade 0.95s ease-out forwards; }
   body:not(.motion-full) .pop,
   body:not(.motion-full) .pop.themed { animation: pop-fade 0.95s ease-out forwards; }
 }
+
+/* ---------- Android: keep buttons out of the Back-gesture strips ----------
+   Android reads a touch that starts in the outer ~24 dp of either side edge and moves inward as Back (~32 dp at high
+   sensitivity; a CSS px is a dp there), so a tap that drifts or a tile dragged from the end of the rack could leave the game.
+   On Android (html.android, set from the user agent in main.js) no button starts inside 32 px of a side edge, and the board
+   keeps 24 px (its frame puts the squares ~32 px in). iOS and desktop keep their layout. */
+html.android { --edge-guard: 32px; --edge-board: 24px; }
+html.android #app { padding-left: max(10px, env(safe-area-inset-left), var(--edge-guard)); padding-right: max(10px, env(safe-area-inset-right), var(--edge-guard)); }
+@media (max-width: 860px), (max-aspect-ratio: 1/1), (max-height: 520px) {
+  /* one column: the board gives up 18 px a side instead of 26, and the rows of buttons take the other 8 px themselves */
+  html.android #app { padding-left: max(6px, env(safe-area-inset-left), var(--edge-board)); padding-right: max(6px, env(safe-area-inset-right), var(--edge-board)); }
+  html.android #topbar, html.android #actions, html.android #toast.on { padding-left: calc(var(--edge-guard) - var(--edge-board)); padding-right: calc(var(--edge-guard) - var(--edge-board)); }
+  html.android #rackbar { padding-left: calc(4px + var(--edge-guard) - var(--edge-board)); padding-right: calc(4px + var(--edge-guard) - var(--edge-board)); }
+  html.android #ledger.compact { padding-right: calc(4px + var(--edge-guard) - var(--edge-board)); }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  /* held sideways the board is as tall as the screen allows and the controls have width to spare: 32 px on both sides costs nothing */
+  html.android #app { padding-left: max(6px, env(safe-area-inset-left), var(--edge-guard)); padding-right: max(6px, env(safe-area-inset-right), var(--edge-guard)); }
+  html.android #boardwrap {
+    --side: min(
+      calc(100dvh - max(6px, env(safe-area-inset-top)) - max(6px, env(safe-area-inset-bottom))),
+      calc(100vw - max(6px, env(safe-area-inset-left), var(--edge-guard)) - max(6px, env(safe-area-inset-right), var(--edge-guard)) - 6px - var(--ctrl))
+    );
+  }
+  html.android #topbar, html.android #actions, html.android #toast.on { padding-left: 0; padding-right: 0; }
+  html.android #rackbar { padding-left: 3px; padding-right: 3px; }
+}

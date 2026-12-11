@@ -58,6 +58,9 @@ const G = {
 };
 window.__G = G;
 audio.isFast = () => !!G.fast;
+// Android browsers turn a swipe in from either side edge into Back (see --edge-guard in main.css and the Back guard below).
+const IS_ANDROID = /Android/i.test(navigator.userAgent || '');
+document.documentElement.classList.toggle('android', IS_ANDROID);
 
 // ---------- settings ----------
 const reduced = () => G.settings.motion === 'reduce' || (G.settings.motion === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -376,6 +379,7 @@ function showScene(name, arg) {
   if (name !== prev && !SHEETS.includes(name)) G.back = name;
   if (SHEETS.includes(name) && !SHEETS.includes(prev)) G.back = prev;
   G.scene = name;
+  if (!backGuardLive()) disarmBackGuard();   // the title, setup, results or a sheet off the title: Back leaves as usual
   moodUpdate();
   cancelDrag(); endReturn(); endFlip(); cancelScoreRoll(); G.pinch = null; G.pointers.clear();
   closeDialog(true);
@@ -982,6 +986,7 @@ function finishGame() {
   const s = G.s;
   if (!s || finishedGames.has(s)) return;
   finishedGames.add(s);
+  disarmBackGuard();   // a finished game has nothing left to lose, so Back leaves at once
   persistEndgame(s);
   save(s);
   if (G.scene !== 'game') return;
@@ -2107,7 +2112,7 @@ function closeDialog(silent, quiet) {
   const m = $('#modal');
   if (!G.dialog && m.hidden) return;
   if (G.dialog === 'pause') releaseAudio('pause');
-  G.dialog = null; G.blankCb = null; G.boardTap = null; m.hidden = true; m.classList.remove('switched'); m.innerHTML = '';
+  G.dialog = null; G.blankCb = null; G.boardTap = null; G.dialogClosedAt = performance.now(); m.hidden = true; m.classList.remove('switched'); m.innerHTML = '';
   syncInert();
   if (!silent && !quiet) sfx('uiClose');
   const ret = G.returnFocus; G.returnFocus = null;
@@ -3429,10 +3434,56 @@ function wireStatic() {
   $('#modal').addEventListener('click', (e) => { if (e.target === $('#modal') && G.dialog !== 'blank') closeDialog(); });
 }
 
+// ---------- Android Back guard ----------
+// Android's Back (an edge swipe or the Back key) leaves the page, and on a tab's first page it closes the tab, so a stray swipe
+// from the edge of the rack or the board would end a game in progress. While a game is live the page keeps one extra history
+// entry: the first Back lands on it, drops a tile in hand, closes an open dialog or sheet or says how to leave, and the next
+// Back leaves as usual. The entry is pushed from a press (Chrome skips entries pushed without one) and is never put back on its
+// own, so the guard costs at most one extra Back.
+const BG = { android: IS_ANDROID, armed: false, skip: 0, arms: 0, caught: 0 };
+const onGuardEntry = () => { try { return !!(history.state && history.state.hsgGuard); } catch (e) { return false; } };
+// a game in progress on the table, or a sheet (Help, Settings…) opened from it
+const backGuardLive = () => BG.android && !!G.s && !G.s.over && (G.scene === 'game' || (SHEETS.includes(G.scene) && G.back === 'game'));
+function armBackGuard() {
+  if (BG.armed || !backGuardLive()) return;
+  try { history.pushState({ hsgGuard: 1 }, ''); BG.armed = true; BG.arms++; } catch (e) { /* history locked (sandboxed frame) */ }
+}
+function disarmBackGuard() {
+  if (!BG.armed) return;
+  BG.armed = false;
+  // step off the entry so the next Back leaves at once instead of landing on a guard that no longer guards anything
+  if (onGuardEntry()) { BG.skip++; try { history.back(); } catch (e) { BG.skip--; } }
+}
+// after the press's own handler, so the Continue or Start press that opens the table also arms it
+for (const ev of ['pointerup', 'click', 'keydown']) document.addEventListener(ev, () => { if (BG.android && !BG.armed) setTimeout(armBackGuard, 0); }, { passive: true, capture: true });
+window.addEventListener('popstate', () => {
+  const was = BG.armed;
+  BG.armed = onGuardEntry();
+  if (BG.skip) { BG.skip--; return; }
+  if (!was || BG.armed) return;
+  BG.caught++;
+  cancelDrag(); G.pinch = null; G.pointers.clear();   // a tile in hand goes back where it came from
+  if (G.dialog) { closeDialog(); return; }   // Back closes a dialog first, as Escape does
+  if (G.springsOpen) { syncSpringsDrawer(false); return; }
+  if (SHEETS.includes(G.scene)) { back(); return; }   // Help or Settings opened from the game: back to the board
+  // Android hands the swipe's first touch to the page before taking it as Back, and on the backdrop that touch already closed the dialog
+  if (performance.now() - (G.dialogClosedAt || -1e9) < 700) return;
+  if (!backGuardLive()) return;
+  const saved = save().ok;
+  toast({ kind: 'guard', title: 'Go back again to leave.', sub: saved ? 'Your game is saved.' : '' });   // short: the toast's title is one line
+});
+window.addEventListener('pageshow', () => { BG.armed = onGuardEntry(); BG.skip = 0; });
+
 // ---------- test hooks ----------
-const idle = () => G.ready && !art.loading && performance.now() - (G.dialogAt || 0) > 260 && !G.aiBusy && !G.hintBusy && !G.viewAnim && G.anim.size === 0 && G.settle.size === 0 && performance.now() >= G.busyUntil && !(G.s && !G.s.over && G.scene === 'game' && cur().kind === 'ai' && !G.s.over);
+const idle =() => G.ready && !art.loading && performance.now() - (G.dialogAt || 0) > 260 && !G.aiBusy && !G.hintBusy && !G.viewAnim && G.anim.size === 0 && G.settle.size === 0 && performance.now() >= G.busyUntil && !(G.s && !G.s.over && G.scene === 'game' && cur().kind === 'ai' && !G.s.over);
 window.__game = {
   seed(n) { G.nextSeed = n >>> 0; resetFxRng(G.nextSeed || 47); return true; },
+  // Android Back guard (see armBackGuard). {android: true|false} turns the Android behaviour (guard and edge insets) on or off for tests; {arm: true} arms it now if a game is live.
+  backGuard(o) {
+    if (o && typeof o.android === 'boolean') { BG.android = o.android; document.documentElement.classList.toggle('android', o.android); if (!o.android) disarmBackGuard(); layout(); }
+    if (o && o.arm) armBackGuard();
+    return { android: BG.android, armed: BG.armed, onEntry: onGuardEntry(), live: backGuardLive(), arms: BG.arms, caught: BG.caught };
+  },
   getState() {
     return JSON.parse(JSON.stringify({ scene: G.scene, dialog: G.dialog, game: G.s, staged: G.staged, order: G.order, boardSel: (() => { const t = selStaged(); return t ? t.i : null; })(), preview: G.preview, settings: G.settings,
       view: { zoom: R.view.zoom, cx: R.view.cx, cy: R.view.cy, W: R.view.W, H: R.view.H, mode3d: B3.B3.on, reason3d: B3.B3.reason }, aiThinking: G.aiBusy, aiHeld: !!G.aiHeld, pulse: !!G.lastPulse, badPulse: G.badPulse ? { cells: G.badPulse.cells.slice(), dur: G.badPulse.dur } : null, aiWait: { reply: !!G.aiFire, turn: !!(G.turnWait && G.turnWait.fromAi) }, ready: G.ready, privacy: G.privacy,

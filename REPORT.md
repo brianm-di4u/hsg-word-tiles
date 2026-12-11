@@ -127,6 +127,42 @@ A player on a phone reported three problems; each is fixed at its cause (`tests/
   and a tap off the board or Escape lets it go. With a rack tile selected, a tap on a placed tile replaces it. The
   in-game help and MECHANICS §4 describe it; five older tests that tapped once to recall now tap twice.
 
+## Fix: Android Back gesture could leave the game (2026-12-10)
+
+**Cause.** With gesture navigation, Android takes a touch that starts in the outer ~24 dp of the left or right edge
+(~32 dp at high sensitivity; a CSS px is a dp in Chrome) and moves inward as Back. On a phone the Menu and Sound buttons,
+Shuffle and Play, the end tiles of the rack and the board itself sat 6 to 13 px from the edges, so a tile dragged from
+the end of the rack, a pan of the board or a tap that drifted could go Back, and on a tab's first page Back closes the tab:
+to a player the browser "exited" mid-game. iPhone has no side-edge Back gesture.
+
+**What changed** (`src/js/main.js`, `src/styles/main.css`; iOS and desktop layouts are unchanged):
+- `IS_ANDROID` (from the user agent) sets `html.android`. There `--edge-guard: 32px` keeps every button, rack tile and
+  action button at least 32 px from both side edges, and the board box 24 px (`--edge-board`; its frame puts the
+  squares ~8 px further in). In the one-column phone layout the page padding is 24 px and the button rows (top bar,
+  actions, rack, toast, the one-line ledger) add 8 px of their own, so the board gives up 18 px a side rather than 26.
+  Held sideways the board is as tall as the screen allows and the controls column has width to spare, so both sides get
+  32 px at no cost to the board. At 412×915: Menu and Sound 6 → 32 px, Shuffle and Play 6 → 32 px, rack ends 13 → 38
+  px, the Featured Springs bar and the board 6 → 24 px (board 400 → 364 px), Ledger "All" 18 → 36 px. At 915×412 and
+  863×256: Sound and Play 23 → 49 px, the board 6 → 32 px (same size).
+- A Back guard, on Android only and only while a game is in progress (on the board, or in Help or Settings opened from
+  it): the first press arms it by pushing one history entry (`history.pushState({hsgGuard: 1})`). A Back that lands on
+  it drops a tile in hand back where it came from, closes an open dialog (as Escape does), the Featured Springs drawer or
+  a sheet opened from the game, or else saves and shows the notice "Go back again to leave." (with "Your game is saved." when it is) The game is turn
+  based, so nothing needs pausing. The entry is not put back, so the next Back leaves; the next press re-arms. A Back
+  within 700 ms of a dialog closing (the swipe's first touch already closed it on the backdrop) shows nothing. The title,
+  setup and results screens never arm it, and returning to the title or the end of a game steps off the entry
+  (`history.back()`), so no dead entry is left behind. Test hook `backGuard(opts)` (MECHANICS §9).
+- Canvas context loss: the 3D board already falls back to the 2D board on `webglcontextlost` and returns on
+  `webglcontextrestored`; that handling was left as it is.
+
+**Tests.** `tests/android-edge.test.mjs`: controls, rack tiles and the board clear the strips at 412×915, 915×412 and
+863×256 (title, game and the menu), nothing overflows, and without Android the board keeps its place; one Back is caught
+with a tile in hand (the tile returns, the game is untouched, the notice shows), Back closes the menu with no notice and
+leaves Help for the board, and the next Back leaves the page; the guard never arms on the title or results screen and
+steps off its entry on returning to the title and at the end of a game; the 863×256 player frame scrolls 39 px with or
+without the insets (the action row; unchanged). 3/3 pass (Chromium); `mobile-feedback`, `13-input` and `22-input-robust` were
+re-run for the layout and input changes.
+
 ## Known gaps
 - The early 52.5/80 visual review was superseded by Waves 1–5 material, layout, and owner-approved art updates (`title.webp`, `card-club.webp`, `terrazzo.webp`); physical handset touch and thermal checks remain on the release checklist (`REFINEMENT-2026-11.md`).
 - The lobby, table, and dusk music renders were listened to and approved by the owner on 2026-11-25 (`OQ-WF7-W3-06`), while live interactive SFX/Night ambience (`OQ-WF6-03`) and an NVDA/VoiceOver screen-reader pass remain on the pre-release human sign-off checklist (`W6-S1-03`).
