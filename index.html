@@ -1130,7 +1130,7 @@ body.theme-dark .coach-card { background: linear-gradient(160deg, #2E2A44, #3A34
   #coach .coach-card .btn { min-height: 44px; padding: 4px 10px; font-size: 0.84em; letter-spacing: 0; }
 }
 /* no spare height (short phones, tablets): the tip takes the preview strip's place while that has nothing to say, so nothing is covered or moved */
-@media (max-width: 860px) and (min-height: 521px) and (min-aspect-ratio: 47/100), (min-aspect-ratio: 47/100) and (max-aspect-ratio: 1/1), (max-height: 359px) and (min-aspect-ratio: 1/1) {
+@media (max-width: 860px) and (min-height: 521px) and (min-aspect-ratio: 47/100), (min-aspect-ratio: 47/100) and (max-aspect-ratio: 1/1), (max-height: 385px) and (min-aspect-ratio: 1/1) {
   #app.coaching {
     grid-template-rows: auto auto auto auto auto auto minmax(var(--ledger-min, 0px), 1fr);
     grid-template-areas: "top" "springs" "board" "preview" "rack" "actions" "ledger";
@@ -1145,7 +1145,7 @@ body.theme-dark .coach-card { background: linear-gradient(160deg, #2E2A44, #3A34
   #coach .coach-card { padding: 4px 6px 4px 8px; gap: 4px 6px; }
   #coach .coach-card .btn { padding: 4px 7px; }
 }
-@media (max-height: 359px) and (min-aspect-ratio: 1/1) {
+@media (max-height: 385px) and (min-aspect-ratio: 1/1) {
   #app.coaching { grid-template-rows: auto auto auto auto auto minmax(0, 1fr); grid-template-areas: "board top" "board springs" "board preview" "board rack" "board actions" "board ledger"; }
 }
 .coach-target { outline: 3px solid #F3DD8B; outline-offset: 3px; border-radius: 12px; animation: coachpulse 1.6s ease-in-out infinite; }
@@ -1417,7 +1417,7 @@ html.android #app { padding-left: max(10px, env(safe-area-inset-left), var(--edg
    strip, rack, actions) is ~300 px, so the action row sat below the frame. Here the actions stand in a column of their own at
    the right edge, beside the rack, and the other rows keep their sizes; the board is as tall as the frame, as before. The
    title's menu goes into two columns beside the painting so every item is on the screen. Taller frames are unchanged. */
-@media (max-height: 359px) and (min-width: 640px) and (min-aspect-ratio: 1/1) {
+@media (max-height: 359px) and (min-width: 700px) and (min-aspect-ratio: 1/1) {
   #app, #app.coaching {
     --act: 76px;
     grid-template-columns: auto minmax(var(--ctrl), 1fr) var(--act);
@@ -1435,7 +1435,33 @@ html.android #app { padding-left: max(10px, env(safe-area-inset-left), var(--edg
   }
   #scores { display: none; }   /* the scores are in the top bar (863 px wide also matches the short-desktop rule, which shows them) */
   #actions { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); align-content: stretch; }
-  #ledger.squeezed, #app.coaching #ledger.squeezed { display: none; }   /* no room for the strip under the rack (fitBoard in main.js) */
+}
+/* A third column would take space from both the board and the seven rack tiles.
+   Keep actions in a row, with room for all five buttons above the bottom edge. */
+@media (max-height: 359px) and (max-width: 699px) and (min-aspect-ratio: 1/1),
+       (min-height: 360px) and (max-height: 385px) and (max-width: 759px) and (min-aspect-ratio: 1/1) {
+  #app, #app.coaching { --ctrl: clamp(276px, 47vw, 332px); row-gap: 1px; }
+  #rackbar { padding-bottom: 15px; }
+  #rackbar::after { bottom: 3px; }
+  #topbar { gap: 3px; }
+  #turnline .chips { gap: 3px; }
+  #turnline .chip { gap: 4px; padding: 1px 3px; }
+  #turnline .chip .badge { --s: 20px !important; }
+  #turnline .chip .score { font-size: 14px; }
+  #turnline .bag { font-size: min(.85em, 13px); }
+  #turnline .chips:has(> :nth-child(3)) { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 3px; }
+  #turnline .chips:has(> :nth-child(3)) .chip { padding-block: 0; line-height: 1; }
+  #turnline .chips:has(> :nth-child(3)) .badge { --s: 14px !important; }
+  #turnline .chips:has(> :nth-child(3)) .badge i { display: none; }
+  #preview, #coach .coach-card { padding: 2px 4px; gap: 3px; }
+  #coach .coach-card p { font-size: 12px; }
+  #coach .coach-card .btn { padding-inline: 4px; font-size: 12px; }
+  #springs .springs-bar { font-size: 12px; padding-block: 2px; gap: 4px; }
+  #springs .springs-bar .pcat { font-size: 12px; }
+  #actions .abtn { padding: 2px; font-size: min(.76em, 12px); }
+}
+@media (max-height: 385px) and (min-aspect-ratio: 1/1) {
+  #ledger.squeezed, #app.coaching #ledger.squeezed { display: none; }
   /* the bag line's larger tap area ends where the Featured Springs bar begins (it overlapped it by 2 px) */
   #turnline .bag-btn:not(.phase-final):not(.phase-empty) { padding-bottom: 2px; margin-bottom: -2px; }
   /* the Featured Springs drawer scrolls inside the frame rather than hanging below it */
@@ -13272,7 +13298,7 @@ function rackTileSize() {
   return Math.max(36, Math.min(isNarrow() ? 52 : 60, Math.floor((w - pad - 6 * gap) / 7)));
 }
 const LEDGER_COMPACT_PX = 110, BOARD_MIN_PX = 180, BOARD_SCROLL_PX = 240;   // BOARD_MIN_PX matches the floor in main.css (--bw)
-const SHORT_LANDSCAPE = '(max-height: 359px) and (min-width: 640px) and (min-aspect-ratio: 1/1)', LEDGER_STRIP_PX = 52;
+const SHORT_LANDSCAPE = '(max-height: 385px) and (min-aspect-ratio: 1/1)', LEDGER_STRIP_PX = 52;
 function fitBoard() {
   const app = $('#app'), led = $('#ledger');
   if (!app || app.hidden || !led) return false;
@@ -13285,7 +13311,9 @@ function fitBoard() {
     let room = null;
     if (matchMedia(SHORT_LANDSCAPE).matches) {
       const rack = $('#rackbar').getBoundingClientRect();
-      room = app.getBoundingClientRect().bottom - parseFloat(cs.paddingBottom) - (parseFloat(cs.rowGap) || 0) - (rack.bottom + app.scrollTop);
+      const actions = $('#actions').getBoundingClientRect();
+      const bottom = actions.left >= rack.right - 1 ? rack.bottom : Math.max(rack.bottom, actions.bottom);
+      room = app.getBoundingClientRect().bottom - parseFloat(cs.paddingBottom) - (parseFloat(cs.rowGap) || 0) - (bottom + app.scrollTop);
     }
     led.classList.toggle('compact', room != null && room >= LEDGER_STRIP_PX);
     led.classList.toggle('squeezed', room != null && room < LEDGER_STRIP_PX);

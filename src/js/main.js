@@ -2174,7 +2174,7 @@ const LEDGER_COMPACT_PX = 110, BOARD_MIN_PX = 180, BOARD_SCROLL_PX = 240;   // B
 // Short landscape (the website's sideways player, 863x256; main.css has the same query): the ledger keeps the height under the
 // rack. It is the one-line strip when the All button fits there, and is left out (#ledger.squeezed) when it does not; the
 // Paused menu still opens it.
-const SHORT_LANDSCAPE = '(max-height: 359px) and (min-width: 640px) and (min-aspect-ratio: 1/1)', LEDGER_STRIP_PX = 52;
+const SHORT_LANDSCAPE = '(max-height: 385px) and (min-aspect-ratio: 1/1)', LEDGER_STRIP_PX = 52;
 function fitBoard() {
   const app = $('#app'), led = $('#ledger');
   if (!app || app.hidden || !led) return false;
@@ -2186,8 +2186,11 @@ function fitBoard() {
     app.style.removeProperty('--bh');
     let room = null;
     if (matchMedia(SHORT_LANDSCAPE).matches) {
+      // In narrow landscape the actions sit below the rack. In wider frames they occupy their own column.
       const rack = $('#rackbar').getBoundingClientRect();
-      room = app.getBoundingClientRect().bottom - parseFloat(cs.paddingBottom) - (parseFloat(cs.rowGap) || 0) - (rack.bottom + app.scrollTop);
+      const actions = $('#actions').getBoundingClientRect();
+      const bottom = actions.left >= rack.right - 1 ? rack.bottom : Math.max(rack.bottom, actions.bottom);
+      room = app.getBoundingClientRect().bottom - parseFloat(cs.paddingBottom) - (parseFloat(cs.rowGap) || 0) - (bottom + app.scrollTop);
     }
     led.classList.toggle('compact', room != null && room >= LEDGER_STRIP_PX);
     led.classList.toggle('squeezed', room != null && room < LEDGER_STRIP_PX);
