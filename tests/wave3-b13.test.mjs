@@ -254,7 +254,7 @@ export const tests = [
         });
         t.equal(m.menu[0].go, 'continue', `${what}: Continue first`);
         const off = m.menu.filter((b) => b.b > h + 0.5).map((b) => b.go);
-        t.equal(off.join(), w === 568 ? 'about' : '', `${what}: the menu is on the first screen`);   // seven 44 px rows cannot fit 320 px of height
+        t.equal(off.join(), '', `${what}: the menu is on the first screen`);   // short landscape uses two columns
         t.expect(m.menu.every((b) => b.h >= 43.5), `${what}: 44 px buttons`);
         t.expect(m.words.every((x) => x.room >= 4), `${what}: the words keep clear of the gold frame ${JSON.stringify(m.words)}`);
         t.expect(m.card <= (m.stacked ? Math.min(0.44 * h, 380) : 380) + 0.5, `${what}: the painting is ${m.card.toFixed(0)} px tall`);

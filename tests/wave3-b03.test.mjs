@@ -10,7 +10,7 @@ const normalMode = () => {
 const CENTER = 112;
 
 async function freezeClock(t) { await t.page.clock.install(); await t.reload(); await ready(t); }
-async function stopClock(t) { const now = await t.page.evaluate(() => Date.now()); await t.page.clock.pauseAt(now + 500); }
+async function stopClock(t) { const now = await t.page.evaluate(() => Date.now()); await t.page.clock.pauseAt(now + 5000); }
 
 // Sample #board overlay canvas around a cell at given 3D lift:
 // - center: inner crown [+-0.18*cellPx] (must stay free of opaque crimson/yellow wash)

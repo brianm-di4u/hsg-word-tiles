@@ -1130,7 +1130,7 @@ body.theme-dark .coach-card { background: linear-gradient(160deg, #2E2A44, #3A34
   #coach .coach-card .btn { min-height: 44px; padding: 4px 10px; font-size: 0.84em; letter-spacing: 0; }
 }
 /* no spare height (short phones, tablets): the tip takes the preview strip's place while that has nothing to say, so nothing is covered or moved */
-@media (max-width: 860px) and (min-height: 521px) and (min-aspect-ratio: 47/100), (min-aspect-ratio: 47/100) and (max-aspect-ratio: 1/1), (max-height: 385px) and (min-aspect-ratio: 1/1) {
+@media (max-width: 860px) and (min-height: 521px) and (min-aspect-ratio: 47/100), (min-aspect-ratio: 47/100) and (max-aspect-ratio: 1/1), (max-height: 359px) and (min-aspect-ratio: 1/1), (min-width: 640px) and (max-width: 759px) and (max-height: 369px) {
   #app.coaching {
     grid-template-rows: auto auto auto auto auto auto minmax(var(--ledger-min, 0px), 1fr);
     grid-template-areas: "top" "springs" "board" "preview" "rack" "actions" "ledger";
@@ -1145,7 +1145,7 @@ body.theme-dark .coach-card { background: linear-gradient(160deg, #2E2A44, #3A34
   #coach .coach-card { padding: 4px 6px 4px 8px; gap: 4px 6px; }
   #coach .coach-card .btn { padding: 4px 7px; }
 }
-@media (max-height: 385px) and (min-aspect-ratio: 1/1) {
+@media (max-height: 359px) and (min-aspect-ratio: 1/1), (min-width: 640px) and (max-width: 759px) and (max-height: 369px) {
   #app.coaching { grid-template-rows: auto auto auto auto auto minmax(0, 1fr); grid-template-areas: "board top" "board springs" "board preview" "board rack" "board actions" "board ledger"; }
 }
 .coach-target { outline: 3px solid #F3DD8B; outline-offset: 3px; border-radius: 12px; animation: coachpulse 1.6s ease-in-out infinite; }
@@ -1438,8 +1438,9 @@ html.android #app { padding-left: max(10px, env(safe-area-inset-left), var(--edg
 }
 /* A third column would take space from both the board and the seven rack tiles.
    Keep actions in a row, with room for all five buttons above the bottom edge. */
-@media (max-height: 359px) and (max-width: 699px) and (min-aspect-ratio: 1/1),
-       (min-height: 360px) and (max-height: 385px) and (max-width: 759px) and (min-aspect-ratio: 1/1) {
+@media (max-height: 309px) and (max-width: 699px) and (min-aspect-ratio: 1/1),
+       (min-width: 640px) and (max-width: 699px) and (max-height: 359px),
+       (min-width: 640px) and (max-width: 759px) and (min-height: 360px) and (max-height: 369px) {
   #app, #app.coaching { --ctrl: clamp(276px, 47vw, 332px); row-gap: 1px; }
   #rackbar { padding-bottom: 15px; }
   #rackbar::after { bottom: 3px; }
@@ -1455,13 +1456,15 @@ html.android #app { padding-left: max(10px, env(safe-area-inset-left), var(--edg
   #turnline .chips:has(> :nth-child(3)) .badge i { display: none; }
   #preview, #coach .coach-card { padding: 2px 4px; gap: 3px; }
   #coach .coach-card p { font-size: 12px; }
-  #coach .coach-card .btn { padding-inline: 4px; font-size: 12px; }
+  #coach .coach-card .btn { padding-inline: 4px; font-size: 12px; min-width: 44px; }
   #springs .springs-bar { font-size: 12px; padding-block: 2px; gap: 4px; }
   #springs .springs-bar .pcat { font-size: 12px; }
   #actions .abtn { padding: 2px; font-size: min(.76em, 12px); }
 }
 @media (max-height: 385px) and (min-aspect-ratio: 1/1) {
   #ledger.squeezed, #app.coaching #ledger.squeezed { display: none; }
+}
+@media (max-height: 359px) and (min-aspect-ratio: 1/1) {
   /* the bag line's larger tap area ends where the Featured Springs bar begins (it overlapped it by 2 px) */
   #turnline .bag-btn:not(.phase-final):not(.phase-empty) { padding-bottom: 2px; margin-bottom: -2px; }
   /* the Featured Springs drawer scrolls inside the frame rather than hanging below it */
@@ -13298,7 +13301,7 @@ function rackTileSize() {
   return Math.max(36, Math.min(isNarrow() ? 52 : 60, Math.floor((w - pad - 6 * gap) / 7)));
 }
 const LEDGER_COMPACT_PX = 110, BOARD_MIN_PX = 180, BOARD_SCROLL_PX = 240;   // BOARD_MIN_PX matches the floor in main.css (--bw)
-const SHORT_LANDSCAPE = '(max-height: 385px) and (min-aspect-ratio: 1/1)', LEDGER_STRIP_PX = 52;
+const SHORT_LANDSCAPE = '(max-height: 309px) and (min-aspect-ratio: 1/1), (min-width: 640px) and (max-height: 359px), (min-width: 640px) and (max-width: 759px) and (max-height: 369px)', LEDGER_STRIP_PX = 52;
 function fitBoard() {
   const app = $('#app'), led = $('#ledger');
   if (!app || app.hidden || !led) return false;
