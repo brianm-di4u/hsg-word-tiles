@@ -342,6 +342,16 @@ export async function runSuite({ gameDir, testDir, milestone = 'latest', viewpor
   const runSlow = slow || milestone === 'final';
   const skipped = tests.filter((x) => x.slow && !runSlow);
   tests = tests.filter((x) => !x.slow || runSlow);
+  // loadTests sorts files. Each test and all of its viewports belong to exactly one runner.
+  if (process.env.HSG_SHARD) {
+    const spec = /^(\d+)\/(\d+)$/.exec(process.env.HSG_SHARD);
+    const index = Number(spec?.[1]), count = Number(spec?.[2]);
+    if (!spec || index < 1 || index > count || count > tests.length) {
+      throw new Error('Invalid HSG_SHARD, expected a one-based index/count');
+    }
+    tests = tests.filter((_, i) => i % count === index - 1);
+    console.log(`shard ${index}/${count}: ${tests.length} test(s)`);
+  }
   if (skipped.length) console.log(`skipping ${skipped.length} slow test(s); add --slow to run them`);
 
   const server = await startServer();
