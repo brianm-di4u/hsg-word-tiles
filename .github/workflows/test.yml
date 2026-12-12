@@ -17,7 +17,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  suite:
+    # Keep browser and loopback socket usage below the Windows runner's limits.
+    name: suite ${{ matrix.shard }}/4
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     runs-on: windows-latest
     timeout-minutes: 120
     steps:
@@ -38,12 +44,22 @@ jobs:
       - name: Check facts, pipeline, and generated artifact freshness
         run: npm run check:facts && npm run check:pipeline -- --fresh
       - name: Test
+        env:
+          HSG_SHARD: ${{ matrix.shard }}/4
         run: npm test -- --no-gallery --milestone ci
       - name: Upload screenshots and report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.shard }}
           path: screenshots/ci
           retention-days: 7
           if-no-files-found: ignore
+  # Keep the protected branch's required check green only when all four jobs succeed.
+  test:
+    needs: suite
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify all four shards
+        run: test "${{ needs.suite.result }}" = success

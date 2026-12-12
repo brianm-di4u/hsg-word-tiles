@@ -4,7 +4,7 @@
 // edge and the title's menu takes two columns; every control is inside the frame, nothing overlaps, and taller frames are
 // unchanged.
 
-const SIZES = [[863, 256], [844, 300]];
+const SIZES = [[863, 256], [844, 300], [783, 304], [764, 348]];
 const GUARD = 32, BOARD = 24;   // the Android Back-gesture insets (android-edge.test.mjs)
 
 const ready = (t) => t.page.waitForFunction(() => window.__game && window.__game.getState().ready, null, { timeout: 15000 });
@@ -65,6 +65,40 @@ async function checkTable(t, tag, android) {
 }
 
 export const tests = [
+  {
+    name: 'short-03 narrow landscape keeps actions below the rack and above the bottom edge',
+    viewports: ['mobile'],
+    initScript: () => { window.__TEST_TIPS__ = true; },
+    async run(t) {
+      await ready(t);
+      await t.game('backGuard', { android: true });
+      await t.game('newGame', { seed: 41, seats: [{ kind: 'human', name: 'You' }, { kind: 'ai', persona: 'julian' }] });
+      await t.game('act', 'autoplay', 12);
+      await t.waitIdle(8000);
+      for (const text of ['1', '1.3']) {
+        await t.page.evaluate(scale => document.documentElement.style.setProperty('--ts', scale), text);
+        for (const [width, height] of [[587, 275], [619, 275], [660, 360], [720, 360]]) {
+          await sizeTo(t, width, height);
+          await t.waitIdle(5000);
+          const tag = `${width}x${height} text ${text}`;
+          const metrics = await t.page.evaluate(() => {
+            const box = q => document.querySelector(q).getBoundingClientRect();
+            return {
+              actions: [...document.querySelectorAll('#actions .abtn')].map(b => b.getBoundingClientRect().toJSON()),
+              rack: box('#rackbar').bottom, board: box('#boardwrap').width,
+              ledger: box('#ledger').height,
+            };
+          });
+          t.expect(metrics.board >= 240, tag + ': space for the board');
+          t.expect(metrics.ledger === 0 || metrics.ledger >= 44, tag + ': usable ledger or menu access');
+          t.expect(metrics.actions.length === 5 && metrics.actions.every(r => r.top >= metrics.rack - .5 &&
+            r.left >= 31.5 && r.right <= width - 31.5 && r.bottom <= height + .5 && r.height >= 44), tag + ': actions fit');
+          t.expect((await scrolls(t)).app <= 1, tag + ': no table scroll');
+          if (width === 587) await t.shot('narrow-' + text);
+        }
+      }
+    },
+  },
   {
     name: 'short-01 the title, the table and its dialogs fit the sideways player frame',
     viewports: ['mobile'],

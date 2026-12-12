@@ -227,3 +227,7 @@ with the newcomer tips showing and at 130% text; at 915×412 the action row is u
 - `art-pack.mjs` rewrites `assets/manifest.json` from `art.json` alone, dropping assets copied in from elsewhere;
   `tools/build-art.mjs` re-adds them.
 - CDP CPU throttling does not reach Web Workers, so AI timings at 4× need `?worker=0` (18-perf does this).
+
+## Mobile landscape player, 2026-12-11
+
+On short frames under 700 px wide the rack and actions share a column beside the board. The compact score chips keep the actions in reach. Ledger sizing uses the bottom of the action row when it sits below the rack. The full ledger remains available from the pause menu. Narrow-frame tests include Android insets and 130% text.
